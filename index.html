@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tailor Shop Management</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jameel+Noori+Nastaleeq+Kasheeda&display=swap" rel="stylesheet">
+    <style>
+        @font-face {
+            font-family: 'Jameel Noori Nastaleeq Kasheeda';
+            src: url('https://fonts.gstatic.com/s/jameelnoorinastaleeqkasheeda/v1/6qLAKZkOuhnuqlJBaZcISVSWg8JkdAw-HjYEVCE.woff2') format('woff2'),
+                 url('https://fonts.gstatic.com/s/jameelnoorinastaleeqkasheeda/v1/6qLAKZkOuhnuqlJBaZcISVSWg8JkdAw-HjYEVCE.woff') format('woff');
+            font-display: swap;
+        }
+    </style>
+</head>
+<body>
+    <script>
+        // Preload Urdu font
+        document.fonts.ready.then(() => {
+            if (!document.fonts.check('16px "Jameel Noori Nastaleeq Kasheeda"')) {
+                const link = document.createElement('link');
+                link.href = 'https://fonts.googleapis.com/css2?family=Jameel+Noori+Nastaleeq+Kasheeda:wght@400;700&display=swap';
+                link.rel = 'stylesheet';
+                document.head.appendChild(link);
+            }
+        });
+    </script>
+    <!-- Dashboard Page -->
+    <div id="dashboard" class="page active">
+        <header style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+            <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+            <h1 style="margin: 0;">AL NOOR TAILOR</h1>
+            <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+        </header>
+        <main>
+            <div class="stats-grid">
+                <div class="stat-card" onclick="showOrdersByStatus('all')">
+                    <i class="fas fa-shopping-bag"></i>
+                    <h3>Total Orders</h3>
+                    <span id="totalOrders">0</span>
+                </div>
+                <div class="stat-card" onclick="showOrdersByStatus('completed')">
+                    <i class="fas fa-check-circle"></i>
+                    <h3>Completed</h3>
+                    <span id="completedOrders">0</span>
+                </div>
+                <div class="stat-card" onclick="showOrdersByStatus('pending')">
+                    <i class="fas fa-clock"></i>
+                    <h3>Pending</h3>
+                    <span id="pendingOrders">0</span>
+                </div>
+            </div>
+            <div class="action-buttons">
+                <button class="btn primary" onclick="showAddCustomerModal()">
+                    <i class="fas fa-user-plus"></i> Add New Customer
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Customers Page -->
+    <div id="customers" class="page">
+        <header style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+            <div style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+                <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+                <h1 style="margin: 0;"><i class="fas fa-users"></i> Customers</h1>
+                <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+            </div>
+            <div class="search-bar">
+                <input type="text" id="customerSearch" placeholder="Search by name, phone, or token ID...">
+                <i class="fas fa-search"></i>
+            </div>
+        </header>
+        <main>
+            <button class="btn primary mb-20" onclick="showAddCustomerModal()">
+                <i class="fas fa-user-plus"></i> Add New Customer
+            </button>
+            <div id="customersList" class="customers-list"></div>
+        </main>
+    </div>
+
+    <!-- Customer Card Template (Hidden) -->
+    <template id="customerCardTemplate">
+        <div class="customer-card">
+            <div class="customer-info">
+                <h3 class="customer-name"></h3>
+                <p class="customer-phone"></p>
+            </div>
+            <div class="customer-actions">
+                <button class="btn secondary" onclick="editCustomer(this.dataset.id)">
+                    <i class="fas fa-edit"></i> Edit
+                </button>
+                <button class="btn whatsapp" onclick="shareCustomerMeasurementPhoto(this.dataset.id)">
+                    <i class="fab fa-whatsapp"></i> Share Photo
+                </button>
+                <button class="btn danger" onclick="deleteCustomer(this.dataset.id)">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+    </template>
+
+    <!-- Customer Token Modal -->
+    <div id="tokenModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Customer Token</h2>
+                <span class="close" onclick="closeModal('tokenModal')">&times;</span>
+            </div>
+            <div id="tokenPreview" class="token-preview"></div>
+            <div class="modal-actions">
+                <button class="btn primary" onclick="printTokenFromModal()">
+                    <i class="fas fa-print"></i> Print Token
+                </button>
+                <button class="btn secondary" onclick="closeModal('tokenModal')">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Orders Page -->
+    <div id="orders" class="page">
+        <header style="display: flex; flex-direction: column; align-items: center; gap: 15px;">
+            <div style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+                <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+                <h1 style="margin: 0;"><i class="fas fa-clipboard-list"></i> Orders</h1>
+                <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+            </div>
+            <div class="search-bar">
+                <input type="text" id="orderSearch" placeholder="Search orders...">
+                <i class="fas fa-search"></i>
+            </div>
+        </header>
+        <main>
+            <button class="btn primary mb-20" onclick="showCreateOrderModal()">
+                <i class="fas fa-plus"></i> New Order
+            </button>
+            <div id="ordersList" class="orders-list"></div>
+        </main>
+    </div>
+
+
+
+    <!-- Settings Page -->
+    <div id="settings" class="page">
+        <header style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+            <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+            <h1 style="margin: 0;"><i class="fas fa-cog"></i> Settings</h1>
+            <i class="fas fa-cut" style="font-size: 28px; color: #667eea;"></i>
+        </header>
+        <main>
+            <div class="settings-container">
+                <div class="setting-section">
+                    <h3>WhatsApp Message Settings</h3>
+                    <div class="language-selector">
+                        <label>Message Language:</label>
+                        <select id="messageLanguage" onchange="changeMessageLanguage()">
+                            <option value="english">English</option>
+                            <option value="urdu">Urdu</option>
+                        </select>
+                    </div>
+
+                </div>
+                
+                <div class="setting-section">
+                    <h3>Urdu Font Settings</h3>
+                    <div class="font-status">
+                        <p id="fontStatus">Checking font...</p>
+                        <button class="btn primary" id="installFontBtn" onclick="downloadUrduFont()" style="display: none;">
+                            <i class="fas fa-download"></i> Download Urdu Font
+                        </button>
+                        <p class="setting-description">Jameel Noori Nastaleeq Kasheeda font is required for proper Urdu text display.</p>
+                    </div>
+                </div>
+                
+
+                <div class="setting-section">
+                    <h3>Gmail Account</h3>
+                    <div class="account-status">
+                        <p><strong>Status:</strong> <span id="userStatus">Not Signed In</span></p>
+                        <p id="userEmail" style="display: none;"></p>
+                    </div>
+
+                    <div class="account-controls" id="signInControls">
+                        <button class="btn primary" onclick="signInWithGmail()">
+                            <i class="fab fa-google"></i> Sign In with Gmail
+                        </button>
+                        <button class="btn secondary" onclick="signUpWithGmail()">
+                            <i class="fas fa-user-plus"></i> Sign Up with Gmail
+                        </button>
+                    </div>
+                    
+                    <div class="account-controls" id="signedInControls" style="display: none;">
+                        <button class="btn secondary" onclick="syncDataToGmail()">
+                            <i class="fas fa-cloud-upload-alt"></i> Sync to Gmail
+                        </button>
+                        <button class="btn primary" onclick="recoverDataFromGmail()">
+                            <i class="fas fa-cloud-download-alt"></i> Recover Data
+                        </button>
+                        <button class="btn danger" onclick="signOutFromGmail()">
+                            <i class="fas fa-sign-out-alt"></i> Sign Out
+                        </button>
+                    </div>
+                    
+                    <div class="auto-sync-section" id="autoSyncSection" style="display: none;">
+                        <div class="sync-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="autoSyncToggle" onchange="toggleAutoSync()">
+                                <span class="toggle-slider"></span>
+                                Auto Sync to Gmail
+                            </label>
+                            <p class="sync-description">Automatically backup data to Gmail when changes are made</p>
+                        </div>
+                        <div class="scheduled-sync-section">
+                            <div class="sync-toggle">
+                                <label class="toggle-label">
+                                    <input type="checkbox" id="scheduledSyncToggle" onchange="toggleScheduledSync()">
+                                    <span class="toggle-slider"></span>
+                                    Scheduled Auto Sync
+                                </label>
+                                <p class="sync-description">Set automatic backup schedule to Gmail</p>
+                            </div>
+                            <div class="schedule-options" id="scheduleOptions" style="display: none;">
+                                <select id="syncInterval" onchange="updateSyncSchedule()">
+                                    <option value="15">Every 15 minutes</option>
+                                    <option value="30">Every 30 minutes</option>
+                                    <option value="60" selected>Every 1 hour</option>
+                                    <option value="180">Every 3 hours</option>
+                                    <option value="360">Every 6 hours</option>
+                                    <option value="720">Every 12 hours</option>
+                                    <option value="1440">Daily</option>
+                                </select>
+                                <p class="next-sync" id="nextSyncTime"></p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="backup-section">
+                        <h4>Manual Backup</h4>
+                        <button class="btn secondary" onclick="downloadBackup()">
+                            <i class="fas fa-download"></i> Download Backup
+                        </button>
+                        <input type="file" id="restoreFile" accept=".json" onchange="restoreFromBackup(event)" style="display: none;">
+                        <button class="btn secondary" onclick="document.getElementById('restoreFile').click()">
+                            <i class="fas fa-upload"></i> Restore Backup
+                        </button>
+                    </div>
+                </div>
+                
+
+                
+                <div class="setting-section">
+                    <h3>Printer Settings</h3>
+                    <div class="printer-settings">
+                        <div class="printer-config">
+                            <h4><i class="fas fa-receipt"></i> Thermal Printer (Invoices)</h4>
+                            <div class="printer-form">
+                                <label>Printer Name:</label>
+                                <select id="thermalPrinter">
+                                    <option value="">Select Thermal Printer</option>
+                                </select>
+                                <button type="button" class="btn secondary" onclick="detectPrinters('thermal')">
+                                    <i class="fas fa-search"></i> Detect Printers
+                                </button>
+                                <div class="printer-status" id="thermalStatus">Not Connected</div>
+                                <button type="button" class="btn primary" onclick="testPrint('thermal')">
+                                    <i class="fas fa-print"></i> Test Print
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="printer-config">
+                            <h4><i class="fas fa-file-alt"></i> A4 Printer (Measurements)</h4>
+                            <div class="printer-form">
+                                <label>Printer Name:</label>
+                                <select id="a4Printer">
+                                    <option value="">Select A4 Printer</option>
+                                </select>
+                                <button type="button" class="btn secondary" onclick="detectPrinters('a4')">
+                                    <i class="fas fa-search"></i> Detect Printers
+                                </button>
+                                <div class="printer-status" id="a4Status">Not Connected</div>
+                                <button type="button" class="btn primary" onclick="testPrint('a4')">
+                                    <i class="fas fa-print"></i> Test Print
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button class="btn primary" onclick="saveSettings()">
+                    <i class="fas fa-save"></i> Save Settings
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" style="display: flex; justify-content: center; align-items: center; gap: 20px;">
+        <button class="nav-item active" onclick="showPage('dashboard')">
+            <i class="fas fa-home"></i>
+            <span>Dashboard</span>
+        </button>
+        <button class="nav-item" onclick="showPage('customers')">
+            <i class="fas fa-users"></i>
+            <span>Customers</span>
+        </button>
+        <div class="nav-logo" style="display: flex; flex-direction: column; align-items: center; margin: 0 10px; cursor: pointer;" onclick="showPage('dashboard')">
+            <i class="fas fa-cut" style="font-size: 24px; color: #667eea;"></i>
+            <span style="font-size: 10px; font-weight: bold; color: #667eea;">AL NOOR</span>
+        </div>
+        <button class="nav-item" onclick="showPage('orders')">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Orders</span>
+        </button>
+        <button class="nav-item" onclick="showPage('settings')">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </button>
+    </nav>
+
+    <!-- Modals -->
+    <div id="addCustomerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button class="back-arrow" onclick="closeModal('addCustomerModal')">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h2 id="customerModalTitle">Add New Customer</h2>
+                <span class="close" onclick="closeModal('addCustomerModal')">&times;</span>
+            </div>
+            <form id="customerForm">
+                <h3>Customer Information</h3>
+                <input type="text" id="customerName" placeholder="Full Name" required>
+                <input type="tel" id="customerPhone" placeholder="Phone Number" inputmode="tel" required>
+                
+                <h3>Measurements (inches)</h3>
+                <div class="measurement-grid">
+                    <div class="measurement-field">
+                        <label>Shirt Lenght(لمبائی قمیض)</label>
+                        <input type="text" id="editshirtlenght" placeholder="لمبائی قمیض" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Sleeve Length(بازو لمبائی)</label>
+                        <input type="text" id="editsleevelenght" placeholder=" بازو لمبائی" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>shoulder(تیرا)</label>
+                        <input type="text" id="editshoulder" placeholder="تیرا" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Neck(گلہ)</label>
+                        <input type="text" id="editNeck" placeholder="گلہ" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Chest(چھاتی)</label>
+                        <input type="text" id="editChest" placeholder="چھاتی" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Qamar(کمر)</label>
+                        <input type="text" id="editQamar" placeholder="کمر" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Shalwar Lenght(لمبائی شلوار)</label>
+                        <input type="text" id="editShalwarLenght" placeholder="لمبائی شلوار" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                    <div class="measurement-field">
+                        <label>Pancha(پانچہ)</label>
+                        <input type="text" id="Pancha" placeholder="پانچہ" inputmode="tel" style="direction: ltr; text-align: left;">
+                    </div>
+                </div>
+                
+                <h3>Style Options</h3>
+                <div class="style-options-grid">
+                    <div class="style-box">
+                        <h4>Collar</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="collar" value="کالر"> کالر</label>
+                            <label><input type="radio" name="collar" value="بین"> بین</label>
+                            <label><input type="radio" name="collar" value="آدھا بین"> آدھا بین</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Front Pocket</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="frontPocket" value=" فرنٹ پاکٹ کے ساتھ"> فرنٹ پاکٹ کے ساتھ</label>
+                            <label><input type="radio" name="frontPocket" value="بغیر فرنٹ پاکیٹ کے"> بغیر فرنٹ پاکیٹ کے</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Side Pocket</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="sidePocket" value="سنگل سائیڈ پاکٹ"> سنگل سائیڈ پاکٹ</label>
+                            <label><input type="radio" name="sidePocket" value="ڈبل سائیڈ پاکٹ"> ڈبل سائیڈ پاکٹ</label>
+                            <label><input type="radio" name="sidePocket" value="بغیر سائیڈ پاکٹ کے"> بغیر سائیڈ پاکٹ کے</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Shalwar Pocket</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="shalwarPocket" value="شلوار پاکٹ کے ساتھ"> شلوار پاکٹ کے ساتھ</label>
+                            <label><input type="radio" name="shalwarPocket" value="شلوار پاکٹ کے بغیر"> شلوار پاکٹ کے بغیر</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Daman</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="daman" value="گول دامن"> گول دامن</label>
+                            <label><input type="radio" name="daman" value="چکور دامن"> چکور دامن</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Cuff</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="cuff" value="سادہ کف"> سادہ کف</label>
+                            <label><input type="radio" name="cuff" value="گول آستین"> گول آستین</label>
+                            <label><input type="radio" name="cuff" value="سادہ آستین"> سادہ آستین</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Shalwar</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="shalwar" value="سادہ شلوار"> سادہ شلوار</label>
+                            <label><input type="radio" name="shalwar" value=" کم بل والی شلوار"> کم بل والی شلوار</label>
+                            <label><input type="radio" name="shalwar" value="بلوچی شلوار"> بلوچی شلوار</label>
+                            <label><input type="radio" name="shalwar" value="پاجامہ"> پاجامہ</label>
+                        </div>
+                    </div>
+                    <div class="style-box">
+                        <h4>Stitching Type</h4>
+                        <div class="radio-group">
+                            <label><input type="radio" name="stitching" value="سادہ سنگل سلائی"> سادہ سنگل سلائی</label>
+                            <label><input type="radio" name="stitching" value="چمک دھاگہ سنگل سلائی"> چمک دھاگہ سنگل سلائی</label>
+                            <label><input type="radio" name="stitching" value="سادہ ڈبل سلائی"> سادہ ڈبل سلائی</label>
+                            <label><input type="radio" name="stitching" value="چمک دھاگہ ڈبل سلائی"> چمک دھاگہ ڈبل سلائی</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <h3>Extra Instructions</h3>
+                <textarea id="stitchingInstructions" placeholder="Extra instructions for stitching (Optional)"></textarea>
+                
+                <button type="submit" class="btn primary" id="customerSubmitBtn">Update Customer</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="createOrderModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('createOrderModal')">&times;</span>
+            <h2>Create New Order</h2>
+            <form id="orderForm">
+                <input type="text" id="orderCustomerSearch" placeholder="Search Customer..." required>
+                <div id="customerSearchResults"></div>
+                <input type="hidden" id="orderCustomer" required>
+                <input type="number" id="orderPrice" placeholder="Price (RS)" required>
+                <textarea id="orderNotes" placeholder="Special Instructions (Optional)"></textarea>
+                <button type="submit" class="btn primary">Create Order</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="customerDetailModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('customerDetailModal')">&times;</span>
+            <h2>Customer Details</h2>
+            <div id="customerDetailContent"></div>
+        </div>
+    </div>
+
+    <div id="invoiceModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('invoiceModal')">&times;</span>
+            <h2>Invoice</h2>
+            <div id="invoiceContent"></div>
+            <div class="invoice-actions">
+                <button class="btn primary" onclick="printInvoiceFromModal()">
+                    <i class="fas fa-print"></i> Print
+                </button>
+                <button class="btn primary" onclick="shareInvoiceWhatsAppFromModal()">
+                    <i class="fab fa-whatsapp"></i> Share via WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gmailAccountModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('gmailAccountModal')">&times;</span>
+            <h2>Select Gmail Account</h2>
+            <p>Choose a Gmail account for backup:</p>
+            <div id="gmailAccountsList"></div>
+        </div>
+    </div>
+
+    <div id="signUpModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('signUpModal')">&times;</span>
+            <h2>Sign Up with Gmail</h2>
+            <form id="signUpForm">
+                <input type="email" id="signUpEmail" placeholder="Enter your Gmail address" required>
+                <input type="password" id="signUpPassword" placeholder="Create password" required>
+                <input type="password" id="confirmPassword" placeholder="Confirm password" required>
+                <input type="text" id="fullName" placeholder="Full Name" required>
+                <button type="submit" class="btn primary">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="signInModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('signInModal')">&times;</span>
+            <h2>Sign In with Gmail</h2>
+            <form id="signInForm">
+                <input type="email" id="signInEmail" placeholder="Enter your Gmail address" required>
+                <input type="password" id="signInPassword" placeholder="Enter password" required>
+                <button type="submit" class="btn primary">Sign In</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="whatsappUpdateModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('whatsappUpdateModal')">&times;</span>
+            <h2>Send WhatsApp Update</h2>
+            <div class="update-info">
+                <p><strong>Customer:</strong> <span id="updateCustomerName"></span></p>
+                <p><strong>Order ID:</strong> <span id="updateOrderId"></span></p>
+            </div>
+            <textarea id="whatsappMessage" rows="10" placeholder="WhatsApp message..."></textarea>
+            <div class="modal-actions">
+                <button class="btn primary" onclick="sendWhatsAppMessage()">
+                    <i class="fab fa-whatsapp"></i> Send Message
+                </button>
+                <button class="btn secondary" onclick="closeModal('whatsappUpdateModal')">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://apis.google.com/js/api.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
